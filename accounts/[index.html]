@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>FeelDesign บัญชี</title>
+
+<!-- ไอคอนและการเปิดเต็มจอ (ใช้ไอคอนชุดเดียวกับแอปหลัก) -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="บัญชีร้าน">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f4f1">
+
+<style>
+  html, body { margin:0; height:100%; background:#f6f4f1; overflow:hidden; }
+  iframe { position:fixed; top:env(safe-area-inset-top); left:0; right:0; bottom:0;
+           width:100%; height:calc(100% - env(safe-area-inset-top)); border:0; }
+  #splash { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            gap:14px; background:#ffffff; font-family:system-ui, sans-serif; color:#6b655c; transition:opacity .3s; }
+  #splash img { width:120px; height:120px; }
+</style>
+</head>
+<body>
+  <div id="splash"><img src="../icon-512.png" alt=""><div>กำลังเปิดบัญชี…</div></div>
+  <iframe id="app" allow="clipboard-write"></iframe>
+
+<script>
+  // ▼▼ ลิงก์เว็บแอปจาก Apps Script (ลงท้ายด้วย /exec) ตามด้วย ?page=accounts ▼▼
+  const APP_URL = "https://script.google.com/macros/s/AKfycbxNVPmmfljCAc0PGjlxiZIcBYz50kILvFlh_fNGf4OJA5g6-t01X9dL2eVJ6m2XNxwj/exec?page=accounts";
+
+  const f = document.getElementById('app');
+  f.onload = () => { const s = document.getElementById('splash'); s.style.opacity = 0; setTimeout(() => s.remove(), 300); };
+  f.src = APP_URL;
+</script>
+</body>
+</html>
