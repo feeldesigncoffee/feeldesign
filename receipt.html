@@ -97,11 +97,13 @@
   .tool{max-width:720px;margin:0 auto 12px;display:flex;gap:8px}
   .tool button{flex:1;border:none;border-radius:12px;padding:13px;font:inherit;font-weight:700;background:#6b4226;color:#fff;cursor:pointer}
   .tool button.ghost{background:#fff;color:#6b4226;border:1.5px solid #6b4226}
+  .tool button.back{flex:0 0 auto;padding:13px 16px}
   .msg{max-width:720px;margin:40px auto;text-align:center;color:#666}
 </style>
 </head>
 <body>
   <div class="tool no-print hidden-until-ready" id="tool" style="display:none">
+    <button id="backBtn" class="ghost back" style="display:none">← กลับ</button>
     <button id="printBtn">พิมพ์ / บันทึก PDF</button>
     <button id="shareBtn" class="ghost">แชร์ลิงก์</button>
   </div>
@@ -111,6 +113,14 @@
   var q = new URLSearchParams(location.search);
   var no = q.get('no') || '', t = q.get('t') || '', s = q.get('s') || '';
   var box = document.getElementById('box');
+  var fromApp = q.get('a') === '1';
+  // ลิงก์สำหรับแชร์ให้ลูกค้า (ไม่มีปุ่มกลับเข้าแอป)
+  var shareUrl = location.origin + location.pathname + '?no=' + encodeURIComponent(no) + '&t=' + encodeURIComponent(t) + '&s=' + encodeURIComponent(s);
+  document.getElementById('backBtn').onclick = function(){
+    if(history.length > 1){ history.back(); return; }
+    window.close();
+    setTimeout(function(){ location.href = './'; }, 300);
+  };
   function fail(m){ box.innerHTML = '<p class="msg">' + esc(m) + '</p>'; }
   if(!no || !t || !/^[\w-]{20,120}$/.test(s)) return fail('ลิงก์ใบเสร็จไม่ถูกต้อง');
   var done = false;
@@ -123,6 +133,7 @@
     var tool = document.getElementById('tool'); tool.style.display = 'flex';
     if(b && b.color){ document.getElementById('printBtn').style.background = b.color; }
     if(!navigator.share) document.getElementById('shareBtn').style.display = 'none';
+    if(fromApp) document.getElementById('backBtn').style.display = '';
   };
   var sc = document.createElement('script');
   sc.src = 'https://script.google.com/macros/s/' + s + '/exec?page=receipt-json&no=' + encodeURIComponent(no) + '&t=' + encodeURIComponent(t) + '&callback=__rc';
@@ -131,7 +142,7 @@
   setTimeout(function(){ if(!done) fail('เชื่อมต่อระบบไม่ได้ (ตรวจว่าเว็บแอปตั้งสิทธิ์เป็น "ทุกคน")'); }, 20000);
   document.getElementById('printBtn').onclick = function(){ window.print(); };
   document.getElementById('shareBtn').onclick = function(){
-    navigator.share({ title: document.title, url: location.href }).catch(function(){});
+    navigator.share({ title: document.title, url: shareUrl }).catch(function(){});
   };
 })();
 </script>
