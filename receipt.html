@@ -94,8 +94,8 @@
 
 <style>
   body{margin:0;background:#f4f1ee;font-family:'Sarabun',Tahoma,sans-serif;padding:14px}
-  .tool{max-width:720px;margin:0 auto 12px;display:flex;gap:8px}
-  .tool button{flex:1;border:none;border-radius:12px;padding:13px;font:inherit;font-weight:700;background:#6b4226;color:#fff;cursor:pointer}
+  .tool{max-width:720px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:8px}
+  .tool button{flex:1 1 40%;border:none;border-radius:12px;padding:13px;font:inherit;font-weight:700;background:#6b4226;color:#fff;cursor:pointer}
   .tool button.ghost{background:#fff;color:#6b4226;border:1.5px solid #6b4226}
   .tool button.back{flex:0 0 auto;padding:13px 16px}
   .msg{max-width:720px;margin:40px auto;text-align:center;color:#666}
@@ -106,6 +106,7 @@
     <button id="backBtn" class="ghost back" style="display:none">← กลับ</button>
     <button id="printBtn">พิมพ์ / บันทึก PDF</button>
     <button id="shareBtn" class="ghost">แชร์ลิงก์</button>
+    <button id="mailBtn" class="ghost" style="display:none">ส่งอีเมล</button>
   </div>
   <div id="box"><p class="msg">กำลังโหลดใบเสร็จ…</p></div>
 <script>
@@ -133,13 +134,29 @@
     var tool = document.getElementById('tool'); tool.style.display = 'flex';
     if(b && b.color){ document.getElementById('printBtn').style.background = b.color; }
     if(!navigator.share) document.getElementById('shareBtn').style.display = 'none';
-    if(fromApp) document.getElementById('backBtn').style.display = '';
+    if(fromApp){
+      document.getElementById('backBtn').style.display = '';
+      document.getElementById('mailBtn').style.display = '';
+    }
+    lastReceipt = d.receipt; lastBranch = b || {};
   };
   var sc = document.createElement('script');
   sc.src = 'https://script.google.com/macros/s/' + s + '/exec?page=receipt-json&no=' + encodeURIComponent(no) + '&t=' + encodeURIComponent(t) + '&callback=__rc';
   sc.onerror = function(){ fail('เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'); };
   document.body.appendChild(sc);
   setTimeout(function(){ if(!done) fail('เชื่อมต่อระบบไม่ได้ (ตรวจว่าเว็บแอปตั้งสิทธิ์เป็น "ทุกคน")'); }, 20000);
+  var lastReceipt = null, lastBranch = {};
+  document.getElementById('mailBtn').onclick = function(){
+    var r = lastReceipt; if(!r) return;
+    var shop = lastBranch.name || 'FeelDesign Coffee';
+    var subject = 'ใบเสร็จรับเงิน ' + r.no + ' · ' + shop;
+    var body = 'เรียน ' + (r.customer || 'ลูกค้า') + '\n\n'
+      + 'ขอบคุณที่ใช้บริการ ' + shop + '\n'
+      + 'ใบเสร็จรับเงินเลขที่ ' + r.no + ' ยอดรวม ' + money(r.total) + ' บาท\n\n'
+      + 'เปิดดูและพิมพ์/บันทึก PDF ได้ที่:\n' + shareUrl + '\n\n'
+      + shop + (lastBranch.phone ? '\nโทร ' + lastBranch.phone : '');
+    location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  };
   document.getElementById('printBtn').onclick = function(){ window.print(); };
   document.getElementById('shareBtn').onclick = function(){
     navigator.share({ title: document.title, url: shareUrl }).catch(function(){});
