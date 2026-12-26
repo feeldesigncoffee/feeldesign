@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>สแกนเข้างาน ยะลา</title>
+<link rel="icon" type="image/png" href="clock-yala.png">
+<link rel="apple-touch-icon" href="clock-yala.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สแกน ยะลา">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f6fd1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:#f6f3ee;font-family:system-ui,sans-serif;color:#22201c} .hide{display:none!important}
+  iframe{position:fixed;top:env(safe-area-inset-top);left:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0}
+  #set{max-width:420px;margin:0 auto;padding:calc(36px + env(safe-area-inset-top)) 20px 30px;text-align:center} #set img{width:120px;border-radius:28px}
+  h1{font-size:23px;margin:14px 0 6px} p{line-height:1.55;margin:6px 0;color:#6b655c}
+  textarea{width:100%;height:96px;font-size:16px;padding:12px;border:1.5px solid #dcd5c9;border-radius:14px;margin-top:12px}
+  button{font:inherit;cursor:pointer} .btn{width:100%;border:0;border-radius:14px;padding:15px;margin-top:10px;font-size:18px;font-weight:700;color:#fff;background:#1f6fd1}
+  #err{color:#b3261e;min-height:24px} #tip{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#22201c;color:#fff;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.5}
+  #tip button{float:right;border:0;background:none;color:#fff;font-size:18px;padding:0 0 6px 12px} #gear{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));border:0;background:none;color:#8a8378;font-size:20px;opacity:.55;padding:8px}
+</style>
+</head>
+<body>
+  <div id="set" class="hide"><img src="clock-yala.png" alt=""><h1>สแกนเข้างาน สาขายะลา</h1>
+    <p>ตั้งค่าครั้งเดียว: วางลิงก์หน้าจอ QR ที่คัดลอกจากแอปร้าน<br>(ลงเวลางาน → หน้าจอ QR สำหรับโทรศัพท์สาขายะลา)</p>
+    <textarea id="url" placeholder="วางลิงก์ที่นี่" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="err"></p><button class="btn" id="ok">ใช้ลิงก์นี้</button></div>
+  <iframe id="app" class="hide" title="หน้าจอ QR" allow="geolocation; clipboard-write; screen-wake-lock"></iframe>
+  <button id="gear" class="hide" aria-label="เปลี่ยนลิงก์">⚙︎</button>
+  <div id="tip" class="hide"><button id="tipx" aria-label="ปิด">✕</button><b>เพิ่มไอคอนลงหน้าจอโฮมตอนนี้</b><br>iPhone: กดปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม<br>Android: กดเมนู ⋮ → เพิ่มลงในหน้าจอหลัก</div>
+<script>
+  /* รหัสของลิงก์ไม่ได้อยู่ในไฟล์นี้ (หน้านี้เป็นสาธารณะ) เก็บไว้เฉพาะในไอคอนและในเครื่องของสาขาเท่านั้น */
+  const B = 'yala', KEY = 'fd-clock-' + B, $ = id => document.getElementById(id);
+  const parse = s => {
+    const m = String(s || '').trim().match(/^https:\/\/script\.google\.com\/macros\/s\/([\w-]{20,})\/exec\?(\S+)$/); if (!m) return null;
+    const q = new URLSearchParams(m[2]), k = q.get('k') || '';
+    return q.get('page') === 'clock-qr' && /^[\w-]{10,}$/.test(k) ? { id: m[1], b: q.get('b'), k } : null;
+  };
+  const solo = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const load = () => {
+    let h = location.hash.slice(1), v = ''; try { v = localStorage.getItem(KEY) || ''; } catch (e) {}
+    const s = solo ? v || h : h || v; // ไอคอนจำลิงก์ตอนที่เพิ่มไว้ ถ้าเปลี่ยนลิงก์ทีหลังให้ใช้ค่าล่าสุดในเครื่อง
+    const m = s.match(/^([\w-]{20,})~([\w-]{10,})$/); return m ? { id: m[1], k: m[2] } : null;
+  };
+  let lock = null;
+  const awake = async () => { try { if (!document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch (e) {} };
+  function run(c) {
+    const s = c.id + '~' + c.k; try { localStorage.setItem(KEY, s); } catch (e) {}
+    if (location.hash.slice(1) !== s) history.replaceState(null, '', '#' + s);
+    $('set').classList.add('hide'); $('app').classList.remove('hide'); $('gear').classList.remove('hide'); $('tip').classList.toggle('hide', solo);
+    $('app').src = 'https://script.google.com/macros/s/' + c.id + '/exec?page=clock-qr&b=' + B + '&k=' + c.k;
+    awake(); document.addEventListener('visibilitychange', awake); document.addEventListener('click', awake);
+  }
+  function setup() { $('app').classList.add('hide'); $('app').removeAttribute('src'); $('gear').classList.add('hide'); $('tip').classList.add('hide'); $('set').classList.remove('hide'); }
+  $('ok').onclick = () => {
+    const c = parse($('url').value);
+    if (!c) { $('err').textContent = 'ลิงก์ไม่ถูกต้อง ให้คัดลอกจากแอปร้านใหม่ทั้งบรรทัด'; return; }
+    if (c.b !== B) { $('err').textContent = 'ลิงก์นี้เป็นของอีกสาขา หน้านี้สำหรับสาขายะลา'; return; }
+    $('err').textContent = ''; $('url').value = ''; run(c);
+  };
+  $('gear').onclick = () => { if (confirm('เปลี่ยนลิงก์หน้าจอ QR ใช่ไหม? ใช้เมื่อลิงก์เดิมถูกยกเลิกเท่านั้น')) setup(); };
+  $('tipx').onclick = () => $('tip').classList.add('hide');
+  const c = load(); c ? run(c) : setup();
+</script>
+</body>
+</html>
