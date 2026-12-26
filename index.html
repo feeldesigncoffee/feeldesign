@@ -26,11 +26,27 @@
 </head>
 <body>
   <div id="splash"><img src="icon-512.png" alt=""><div>กำลังเปิด…</div></div>
-  <iframe id="app" allow="clipboard-write"></iframe>
+  <iframe id="app" title="Feeldesign" allow="clipboard-write; geolocation"></iframe>
 
 <script>
   // ▼▼ ลิงก์เว็บแอปจาก Apps Script (ลิงก์ที่ลงท้ายด้วย /exec) ▼▼
   const APP_URL = "https://script.google.com/macros/s/AKfycbxNVPmmfljCAc0PGjIxiZIcBYz50kILvFlh_fNGf4OJA5g6-t01X9dL2eVJ6m2XNxwj/exec";
+
+  // ส่งตำแหน่งให้หน้าลงเวลาในแอป (เฉพาะตอนเปิดหน้านั้น และเฉพาะเมื่อกดอนุญาต) ไม่เก็บและไม่ส่งไปที่อื่น
+  let watch = null, to = null;
+  const say = m => { try { to && to.src.postMessage(m, to.org); } catch (x) {} };
+  const stop = () => { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; };
+  const device = () => { try { let d = localStorage.getItem('fd-dev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('fd-dev', d); } return d; } catch (x) { return ''; } };
+  addEventListener('message', e => {
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data) return;
+    if (e.data.fd === 'geo-stop') stop();
+    if (e.data.fd !== 'geo-start') return;
+    stop(); to = { src: e.source, org: e.origin }; say({ fd: 'geo-on', dev: device() });
+    if (!navigator.geolocation) return say({ fd: 'geo-err', code: 2 });
+    watch = navigator.geolocation.watchPosition(
+      p => say({ fd: 'geo', lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      x => say({ fd: 'geo-err', code: x.code }), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  });
 
   const f = document.getElementById('app');
   f.onload = () => { const s = document.getElementById('splash'); s.style.opacity = 0; setTimeout(() => s.remove(), 300); };
