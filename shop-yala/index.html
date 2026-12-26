@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feeldesign รับออเดอร์ ยะลา</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ออเดอร์ ยะลา">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ff8a3c">
+<meta name="robots" content="noindex">
+<style>
+  html, body { margin:0; height:100%; background:#ff8a3c; overflow:hidden; }
+  iframe { position:fixed; top:env(safe-area-inset-top); left:0; width:100%; height:calc(100% - env(safe-area-inset-top)); border:0; }
+  #splash { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#ff8a3c; font-family:system-ui, sans-serif; color:#2b1512; transition:opacity .3s; }
+  #splash img { width:140px; height:140px; }
+</style>
+</head>
+<body>
+  <iframe id="app" title="Feeldesign รับออเดอร์ ยะลา" allow="clipboard-write; autoplay"></iframe>
+  <div id="splash"><img src="icon-512.png" alt=""><div>กำลังเปิด…</div></div>
+<script>
+  // ลิงก์เว็บแอปของโปรเจกต์ Feeldesign Delivery
+  const APP_URL = 'https://script.google.com/macros/s/AKfycbyP7inPLclL4CdpvJAIUMAfZ3jL5K5gPVaZo4hyQWYI6sO-lduL_Y2ipT8JOIeRoEQpYA/exec?page=store&b=yala';
+  // จำการเข้าระบบของสาขานี้ไว้ในเครื่อง จะได้ไม่ต้องใส่ PIN ทุกครั้งที่เปิดไอคอน (เก็บเฉพาะรหัสเข้าใช้ ไม่ได้เก็บ PIN)
+  const B = 'yala', K = 'fd-shop-' + B;
+  addEventListener('message', e => {
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data || e.data.b !== B) return;
+    try {
+      if (e.data.fd === 'set') e.data.t ? localStorage.setItem(K, String(e.data.t)) : localStorage.removeItem(K);
+      if (e.data.fd === 'get') e.source.postMessage({ fd: 'token', t: localStorage.getItem(K) || '' }, e.origin);
+    } catch (x) {}
+  });
+  // กันหน้าจอดับระหว่างเปิดรับออเดอร์
+  const awake = async () => { try { if (document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch (x) {} };
+  document.addEventListener('visibilitychange', awake); awake();
+  const f = document.getElementById('app'), s = document.getElementById('splash');
+  f.onload = () => { s.style.opacity = 0; setTimeout(() => s.remove(), 300); };
+  f.src = APP_URL;
+</script>
+</body>
+</html>
