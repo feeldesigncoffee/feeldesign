@@ -26,7 +26,7 @@
 </head>
 <body>
   <div id="splash"><img src="icon-512.png" alt=""><div>กำลังเปิด…</div></div>
-  <iframe id="app" title="Feeldesign" allow="clipboard-write; geolocation"></iframe>
+  <iframe id="app" title="Feeldesign" allow="clipboard-write; geolocation; camera"></iframe>
 
 <script>
   // ▼▼ ลิงก์เว็บแอปจาก Apps Script (ลิงก์ที่ลงท้ายด้วย /exec) ▼▼
@@ -40,6 +40,10 @@
   addEventListener('message', e => {
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data) return;
     if (e.data.fd === 'geo-stop') stop();
+    if (e.data.fd === 'cam' && (e.data.mode === 'qr' || e.data.mode === 'selfie')) { // กล้องสำหรับยืนยันตอนลงเวลา ส่งผลกลับให้แอปเท่านั้น
+      const src = e.source, org = e.origin; src.postMessage({ fd: 'cam-on' }, org);
+      fdCam(e.data.mode).then(r => src.postMessage({ fd: 'cam-res', r: r }, org));
+    }
     if (e.data.fd !== 'geo-start') return;
     stop(); to = { src: e.source, org: e.origin }; say({ fd: 'geo-on', dev: device() });
     if (!navigator.geolocation) return say({ fd: 'geo-err', code: 2 });
@@ -47,6 +51,50 @@
       p => say({ fd: 'geo', lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
       x => say({ fd: 'geo-err', code: x.code }), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   });
+
+/* กล้องเต็มจอ: mode 'selfie' = ถ่ายรูปสดกล้องหน้า, 'qr' = สแกน QR ลงเวลาของร้าน → คืน { data } หรือ { err: 'deny' | 'none' | 'cancel' } */
+function fdCam(mode){
+  return new Promise(res => {
+    const el = document.createElement('div'); let st = null, tm = null, end = false, shot = '';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;color:#fff;display:flex;flex-direction:column;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;text-align:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+    const bs = 'border:0;border-radius:14px;font:600 18px/1.3 inherit;font-family:inherit;padding:15px 18px;min-height:54px;flex:1;cursor:pointer;';
+    el.innerHTML = `<div style="padding:14px 16px;font-size:19px;font-weight:600" data-t>${mode==='qr'?'ส่อง QR บนโทรศัพท์ของสาขา':'ถ่ายรูปตัวเองให้เห็นหน้าชัด'}</div>
+      <div style="position:relative;flex:1;min-height:0;overflow:hidden"><video playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;${mode==='qr'?'':'transform:scaleX(-1)'}"></video><img data-p alt="รูปที่ถ่าย" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000">
+      <div data-g style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.9);${mode==='qr'?'width:68vmin;height:68vmin;border-radius:22px':'width:58vmin;height:74vmin;border-radius:50%'};box-sizing:border-box;box-shadow:0 0 0 200vmax rgba(0,0,0,.35)"></div></div>
+      <div data-m style="min-height:26px;padding:10px 16px 0;font-size:15px">กำลังเปิดกล้อง…</div><div data-b style="display:flex;gap:10px;padding:12px 16px 18px"></div>`;
+    document.body.appendChild(el);
+    const q = s => el.querySelector(`[data-${s}]`), v = el.querySelector('video'), cv = document.createElement('canvas');
+    const done = r => { if(end) return; end = true; clearTimeout(tm); if(st) st.getTracks().forEach(t => t.stop()); document.removeEventListener('visibilitychange', hide); el.remove(); res(r); };
+    const hide = () => { if(document.hidden && st) done({ err:'cancel' }); };
+    const btn = (l, main, f) => { const b = document.createElement('button'); b.textContent = l; b.style.cssText = bs + (main ? 'background:#fff;color:#111' : 'background:#333;color:#fff'); b.onclick = f; q('b').appendChild(b); return b; };
+    const live = () => {
+      shot = ''; q('p').style.display = 'none'; q('g').style.display = ''; q('b').innerHTML = '';
+      btn('ยกเลิก', false, () => done({ err:'cancel' }));
+      if(mode!=='qr') btn('ถ่ายรูป', true, snap); q('m').textContent = mode==='qr' ? 'จัด QR ให้อยู่ในกรอบ' : 'อยู่ในกรอบแล้วกดถ่ายรูป';
+    };
+    const snap = () => {
+      const w = v.videoWidth, h = v.videoHeight; if(!w) return; const k = Math.min(1, 560/Math.max(w,h));
+      cv.width = Math.round(w*k); cv.height = Math.round(h*k); cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+      shot = cv.toDataURL('image/jpeg', .72); q('p').src = shot; q('p').style.display = ''; q('g').style.display = 'none'; q('m').textContent = 'เห็นหน้าชัดไหม'; q('b').innerHTML = '';
+      btn('ถ่ายใหม่', false, live); btn('ใช้รูปนี้', true, () => done({ data:shot }));
+    };
+    const scan = () => {
+      if(end) return; const w = v.videoWidth, h = v.videoHeight;
+      if(w && window.jsQR){
+        const s = Math.min(w,h), n = Math.min(640, s), c = cv.getContext('2d', { willReadFrequently:true }); cv.width = cv.height = n; c.drawImage(v, (w-s)/2, (h-s)/2, s, s, 0, 0, n, n);
+        const r = window.jsQR(c.getImageData(0, 0, n, n).data, n, n, { inversionAttempts:'dontInvert' });
+        if(r && r.data){ if(/[?&]page=clock&b=\w+&t=[\w-]+/.test(r.data)) return done({ data:r.data }); q('m').textContent = 'QR นี้ไม่ใช่ QR ลงเวลาของร้าน'; }
+      }
+      tm = setTimeout(scan, 140);
+    };
+    const lib = () => new Promise((ok, no) => { if(mode!=='qr' || window.jsQR) return ok(); const s = document.createElement('script'); s.src = 'https://feeldesigncoffee.github.io/feeldesign/jsqr.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    document.addEventListener('visibilitychange', hide); btn('ยกเลิก', false, () => done({ err:'cancel' }));
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return done({ err:'none' });
+    Promise.all([navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode: mode==='qr' ? 'environment' : 'user', width:{ ideal:1280 }, height:{ ideal:960 } } }).then(s => { st = s; if(end) s.getTracks().forEach(t => t.stop()); }), lib()])
+      .then(() => { if(end) return; v.srcObject = st; return v.play().catch(() => {}); }).then(() => { if(end) return; live(); if(mode==='qr') scan(); })
+      .catch(e => done({ err: e && e.name==='NotAllowedError' ? 'deny' : e && e.type==='error' ? 'lib' : 'none' }));
+  });
+}
 
   const f = document.getElementById('app');
   f.onload = () => { const s = document.getElementById('splash'); s.style.opacity = 0; setTimeout(() => s.remove(), 300); };
